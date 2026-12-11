@@ -28,6 +28,12 @@ The script downloads the archive and `SHA256SUMS`, verifies the checksum, extrac
 `~/.t3/runtime/versions/<version>` (the layout `install.sh` from T3 Code uses), and writes a
 `~/.local/bin/t3` launcher.
 
+If the repository is private, export a token before installing:
+
+```bash
+export T3_BUILDS_TOKEN=ghp_...
+```
+
 Run the server with:
 
 ```bash

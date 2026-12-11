@@ -75,6 +75,7 @@ jobs:
         run: |
           curl -fsSL https://vite.plus -o /tmp/vite-plus-install.sh
           VP_NODE_MANAGER=yes bash /tmp/vite-plus-install.sh
+          echo "BASH_ENV=$HOME/.config/vite-plus/env" >> "$GITHUB_ENV"
           echo "$HOME/.local/share/vite-plus/bin" >> "$GITHUB_PATH"
 
       - name: Pin the upstream Node.js version
@@ -149,6 +150,7 @@ jobs:
         run: |
           curl -fsSL https://vite.plus -o /tmp/vite-plus-install.sh
           VP_NODE_MANAGER=yes bash /tmp/vite-plus-install.sh
+          echo "BASH_ENV=$HOME/.config/vite-plus/env" >> "$GITHUB_ENV"
           echo "$HOME/.local/share/vite-plus/bin" >> "$GITHUB_PATH"
 
       - name: Pin the upstream Node.js version
@@ -169,7 +171,7 @@ jobs:
       - name: Install Android SDK packages
         run: |
           yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager --install "platform-tools" "platforms;android-36" "platforms;android-37.0" "build-tools;36.0.0"
+          sdkmanager --install "platform-tools" "platforms;android-36" "platforms;android-37.0" "build-tools;36.0.0" "cmake;3.22.1"
 
       - name: Install dependencies
         working-directory: upstream
@@ -207,6 +209,8 @@ jobs:
       - name: Build the release APK
         working-directory: upstream/apps/mobile/android
         env:
+          APP_VARIANT: production
+          T3CODE_MOBILE_UPDATES_ENABLED: "0"
           NODE_OPTIONS: --max-old-space-size=3072
           CMAKE_BUILD_PARALLEL_LEVEL: "2"
         run: |
