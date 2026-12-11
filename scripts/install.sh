@@ -85,7 +85,7 @@ echo "Downloading t3 ${VERSION} from ${REPO}..."
 fetch "${BASE_URL}/v${VERSION}/${archive}" -o "${staging}/${archive}"
 fetch "${BASE_URL}/v${VERSION}/SHA256SUMS" -o "${staging}/SHA256SUMS"
 
-expected="$(awk -v file="$archive" '$2 == file { print $1 }' "${staging}/SHA256SUMS")"
+expected="$(awk -v file="$archive" '{ name = $2; sub(/^\.\//, "", name) } name == file { print $1 }' "${staging}/SHA256SUMS")"
 if [ -z "$expected" ]; then
   echo "SHA256SUMS has no entry for ${archive}." >&2
   exit 1

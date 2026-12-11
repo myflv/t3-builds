@@ -268,7 +268,7 @@ jobs:
         working-directory: dist
         run: |
           ls -lh
-          sha256sum ./* > SHA256SUMS
+          sha256sum -- * > SHA256SUMS
           cat SHA256SUMS
 
       - name: Publish the release
@@ -281,9 +281,10 @@ jobs:
           cd dist
           if gh release view "v${VERSION}" -R "${GH_REPO}" >/dev/null 2>&1; then
             gh release upload "v${VERSION}" ./* -R "${GH_REPO}" --clobber
+            gh release edit "v${VERSION}" -R "${GH_REPO}" --notes "Attachment limit raised from 50 MB to 1 GB."
           else
             gh release create "v${VERSION}" ./* -R "${GH_REPO}" \
               --title "t3 v${VERSION}" \
-              --notes "Unofficial build of t3 ${VERSION} with the file attachment limit raised from 50 MiB to 1 GiB. Assets: the linux-x64 server archive and the arm64 Android APK. Not affiliated with T3 Code." \
+              --notes "Attachment limit raised from 50 MB to 1 GB." \
               --latest
           fi
