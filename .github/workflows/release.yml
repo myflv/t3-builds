@@ -274,14 +274,15 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.resolve.outputs.version }}
         run: |
           set -euo pipefail
           cd dist
-          if gh release view "v${VERSION}" >/dev/null 2>&1; then
-            gh release upload "v${VERSION}" ./* --clobber
+          if gh release view "v${VERSION}" -R "${GH_REPO}" >/dev/null 2>&1; then
+            gh release upload "v${VERSION}" ./* -R "${GH_REPO}" --clobber
           else
-            gh release create "v${VERSION}" ./* \
+            gh release create "v${VERSION}" ./* -R "${GH_REPO}" \
               --title "t3 v${VERSION} (1 GiB attachments)" \
               --notes "Unofficial build of t3 ${VERSION} with the file attachment limit raised from 50 MiB to 1 GiB. Assets: the linux-x64 server archive and the arm64 Android APK. Not affiliated with T3 Code." \
               --latest
