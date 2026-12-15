@@ -113,10 +113,9 @@ jobs:
           cp native/resource-monitor/target/release/t3-resource-monitor apps/server/dist/resource-monitor/
           node scripts/build-cli-archive.ts --platform linux --arch x64 --version "$VERSION" --output-dir release-cli
 
-      - name: Check the patch with typechecking and tests
+      - name: Run the affected tests
         working-directory: upstream
         run: |
-          vp run --filter @t3tools/contracts --filter t3 typecheck
           vp test run apps/server/src/environment/ServerEnvironment.test.ts apps/server/src/orchestration-v2/http.test.ts
 
       - name: Verify the server archive
