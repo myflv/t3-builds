@@ -32,6 +32,8 @@ function replaceOnce(contents, from, to, label) {
 
 // Match a whole import line, not a code use that happens to end with the same text.
 function removeImportLine(contents, name, label) {
+  const single = `import { ${name} } from "@t3tools/contracts/chatAttachment";\n`;
+  if (contents.includes(single)) return contents.replace(single, "");
   const from = `\n  ${name},\n`;
   const count = contents.split(from).length - 1;
   if (count !== 1) fail(`Expected exactly one ${label}, found ${count}.`);
@@ -58,8 +60,8 @@ function patchTranscriptLimit() {
     contents = removeImportLine(contents, CONSTANT, "contracts import of the attachment limit");
     contents = replaceOnce(
       contents,
-      "const SETTLE_AFTER_RUN_WAIT_MS = 24 * 60 * 60 * 1_000;",
-      `const SETTLE_AFTER_RUN_WAIT_MS = 24 * 60 * 60 * 1_000;\nexport const ${TRANSCRIPT_CONSTANT} = ${OLD_LIMIT};`,
+      "const AFTER_RUN_WAIT_MS = 24 * 60 * 60 * 1_000;",
+      `const AFTER_RUN_WAIT_MS = 24 * 60 * 60 * 1_000;\nexport const ${TRANSCRIPT_CONSTANT} = ${OLD_LIMIT};`,
       "transcript wait constant",
     );
     const uses = contents.split(CONSTANT).length - 1;
@@ -77,11 +79,9 @@ function patchEnvironmentTest() {
   if (contents.includes(`maxUploadBytes: ${CONSTANT}`)) return;
   contents = replaceOnce(
     contents,
-    'import { ORCHESTRATION_PROTOCOL_VERSION } from "@t3tools/contracts";',
-    `import {
-  ORCHESTRATION_PROTOCOL_VERSION,
-  ${CONSTANT},
-} from "@t3tools/contracts";`,
+    'import { ORCHESTRATION_PROTOCOL_VERSION } from "@t3tools/contracts/environment";',
+    `import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts/chatAttachment";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@t3tools/contracts/environment";`,
     "ServerEnvironment test contracts import",
   );
   contents = replaceOnce(
