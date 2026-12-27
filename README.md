@@ -1,7 +1,7 @@
 # t3-builds
 
 Unofficial builds of [T3 Code](https://github.com/pingdotgg/t3code) with the per-file attachment
-limit raised from **50 MiB to 1 GiB** (server, web client, and Android client).
+limit raised from **50 MiB to 2 GiB** (server, web client, and Android client).
 
 Only two artifacts are produced:
 
@@ -64,7 +64,7 @@ If you start `t3` without the launcher (for example from a systemd unit), set
 - Skips versions that already have a release here, unless `force` is set.
 - Clones `pingdotgg/t3code` at that tag, applies `patches/attachment-limit.mjs`, typechecks, runs
   the two affected test files, and builds the server archive and the Android APK.
-- Verifies the artifacts contain the 1 GiB limit before publishing.
+- Verifies the artifacts contain the 2 GiB limit before publishing.
 - Publishes a GitHub release `v<version>` with both assets and `SHA256SUMS`.
 
 Manual run:

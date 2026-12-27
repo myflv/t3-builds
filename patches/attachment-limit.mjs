@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Applies the 1 GiB attachment limit to a t3code checkout.
+// Applies the 2 GiB attachment limit to a t3code checkout.
 //
 // Every replacement is asserted: when upstream moves code, this fails loudly instead of
 // silently building an unpatched server.
@@ -8,7 +8,7 @@ import { join, resolve } from "node:path";
 
 const root = resolve(process.argv[2] ?? ".");
 const OLD_LIMIT = "50 * 1024 * 1024";
-const NEW_LIMIT = "1024 * 1024 * 1024";
+const NEW_LIMIT = "2 * 1024 * 1024 * 1024";
 const CONSTANT = "PROVIDER_SEND_TURN_MAX_FILE_BYTES";
 const TRANSCRIPT_CONSTANT = "THREAD_TRANSCRIPT_MAX_BYTES";
 
@@ -109,16 +109,16 @@ function patchTranscriptTest() {
 function patchDocs() {
   const path = "docs/user/composer.md";
   const contents = read(path);
-  if (contents.includes("Up to 1 GiB each")) return;
+  if (contents.includes("Up to 2 GiB each")) return;
   if (!contents.includes("Up to 50 MiB each")) {
     fail(`${path} no longer states the 50 MiB attachment limit.`);
   }
-  write(path, contents.replace("Up to 50 MiB each", "Up to 1 GiB each"));
+  write(path, contents.replace("Up to 50 MiB each", "Up to 2 GiB each"));
 }
 
 function verify() {
   const contracts = read("packages/contracts/src/chatAttachment.ts");
-  if (!contracts.includes(`${CONSTANT} = ${NEW_LIMIT};`)) fail("Contracts constant is not 1 GiB.");
+  if (!contracts.includes(`${CONSTANT} = ${NEW_LIMIT};`)) fail("Contracts constant is not 2 GiB.");
   const server = read("apps/server/src/orchestration-v2/ThreadManagementService.ts");
   if (server.includes(CONSTANT)) fail("ThreadManagementService still imports the attachment limit.");
   if (!server.includes(TRANSCRIPT_CONSTANT)) fail("ThreadManagementService lost its transcript cap.");

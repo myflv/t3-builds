@@ -280,10 +280,10 @@ jobs:
           cd dist
           if gh release view "v${VERSION}" -R "${GH_REPO}" >/dev/null 2>&1; then
             gh release upload "v${VERSION}" ./* -R "${GH_REPO}" --clobber
-            gh release edit "v${VERSION}" -R "${GH_REPO}" --notes "Attachment limit raised from 50 MB to 1 GB."
+            gh release edit "v${VERSION}" -R "${GH_REPO}" --notes "Attachment limit raised from 50 MB to 2 GB."
           else
             gh release create "v${VERSION}" ./* -R "${GH_REPO}" \
               --title "t3 v${VERSION}" \
-              --notes "Attachment limit raised from 50 MB to 1 GB." \
+              --notes "Attachment limit raised from 50 MB to 2 GB." \
               --latest
           fi
