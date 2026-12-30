@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs patched t3 builds from myflv/t3-builds into the layout the official install.sh uses.
+# Installs patched t3 builds from myflv/t3-builds.
 set -euo pipefail
 
 REPO="${T3_BUILDS_REPO:-myflv/t3-builds}"
@@ -7,116 +7,87 @@ BASE_URL="${T3_BUILDS_BASE_URL:-https://github.com/${REPO}/releases/download}"
 T3_HOME="${T3CODE_HOME:-$HOME/.t3}"
 BIN_DIR="${T3CODE_INSTALL_BIN_DIR:-$HOME/.local/bin}"
 VERSION="${T3_VERSION:-}"
-NO_LAUNCHER=0
 
 usage() {
   cat <<'EOF'
-Usage: install.sh [options]
+Usage: install.sh [--version <x.y.z>]
 
-Options:
-  --version <x.y.z>   Install a specific upstream release (default: latest)
-  --home <dir>        t3 data directory (default: $T3CODE_HOME or ~/.t3)
-  --bin-dir <dir>     Where to write the t3 launcher (default: ~/.local/bin)
-  --no-launcher       Do not write the t3 launcher
-  -h, --help          Show this help
+Respects T3CODE_HOME, T3CODE_INSTALL_BIN_DIR, and T3_BUILDS_TOKEN.
 EOF
 }
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --version) VERSION="${2:?missing value for --version}"; shift 2 ;;
-    --home) T3_HOME="${2:?missing value for --home}"; shift 2 ;;
-    --bin-dir) BIN_DIR="${2:?missing value for --bin-dir}"; shift 2 ;;
-    --no-launcher) NO_LAUNCHER=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown option: $1" >&2; usage >&2; exit 1 ;;
   esac
 done
 
-command -v curl >/dev/null 2>&1 || { echo "curl is required" >&2; exit 1; }
-command -v tar >/dev/null 2>&1 || { echo "tar is required" >&2; exit 1; }
+for cmd in curl tar sha256sum; do
+  command -v "$cmd" >/dev/null || { echo "${cmd} is required" >&2; exit 1; }
+done
 
 case "$(uname -m)" in
   x86_64|amd64) ;;
   *) echo "Only linux-x64 builds are published (found $(uname -m))." >&2; exit 1 ;;
 esac
 
-auth=()
 if [ -n "${T3_BUILDS_TOKEN:-}" ]; then
-  auth=(-H "Authorization: Bearer ${T3_BUILDS_TOKEN}")
+  fetch() { curl -fsSL -H "Authorization: Bearer ${T3_BUILDS_TOKEN}" "$@"; }
+else
+  fetch() { curl -fsSL "$@"; }
 fi
-
-fetch() {
-  curl -fsSL ${auth[@]+"${auth[@]}"} "$@"
-}
 
 if [ -z "$VERSION" ]; then
   VERSION="$(fetch "https://api.github.com/repos/${REPO}/releases/latest" |
     sed -n 's/.*"tag_name": *"v\([0-9][0-9.]*\)".*/\1/p' | head -n 1)"
   if [ -z "$VERSION" ]; then
-    echo "Could not resolve the latest release from ${REPO}." >&2
-    echo "Pass --version <x.y.z> or set T3_BUILDS_REPO." >&2
+    echo "Could not resolve the latest release from ${REPO}; pass --version." >&2
     exit 1
   fi
 fi
 
-if ! printf '%s\n' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-  echo "Invalid version: ${VERSION}" >&2
-  exit 1
-fi
+printf '%s\n' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' ||
+  { echo "Invalid version: ${VERSION}" >&2; exit 1; }
 
 archive="t3-${VERSION}-linux-x64.tar.gz"
 versions_dir="${T3_HOME}/runtime/versions"
 target_dir="${versions_dir}/${VERSION}"
 
-staging="$(mktemp -d "${TMPDIR:-/tmp}/t3-install-XXXXXX")"
+mkdir -p "$versions_dir"
+staging="$(mktemp -d "${versions_dir}/.staging-XXXXXX")"
 trap 'rm -rf "$staging"' EXIT
 
-echo "Downloading t3 ${VERSION} from ${REPO}..."
+echo "Installing t3 ${VERSION} from ${REPO}..."
 fetch "${BASE_URL}/v${VERSION}/${archive}" -o "${staging}/${archive}"
 fetch "${BASE_URL}/v${VERSION}/SHA256SUMS" -o "${staging}/SHA256SUMS"
 
-expected="$(awk -v file="$archive" '{ name = $2; sub(/^\.\//, "", name) } name == file { print $1 }' "${staging}/SHA256SUMS")"
-if [ -z "$expected" ]; then
-  echo "SHA256SUMS has no entry for ${archive}." >&2
-  exit 1
-fi
-actual="$(sha256sum "${staging}/${archive}" | awk '{ print $1 }')"
-if [ "$expected" != "$actual" ]; then
-  echo "Checksum mismatch for ${archive}." >&2
-  exit 1
-fi
+expected="$(awk -v f="$archive" '{ n = $2; sub(/^\*/, "", n) } n == f { print $1 }' "${staging}/SHA256SUMS")"
+[ -n "$expected" ] || { echo "SHA256SUMS has no entry for ${archive}." >&2; exit 1; }
+actual="$(sha256sum "${staging}/${archive}" | cut -d' ' -f1)"
+[ "$expected" = "$actual" ] || { echo "Checksum mismatch for ${archive}." >&2; exit 1; }
 
-mkdir -p "$versions_dir"
-if [ -e "$target_dir" ]; then
-  backup="${target_dir}.bak.$(date +%Y%m%d%H%M%S)"
-  echo "Backing up existing installation to ${backup}"
-  mv "$target_dir" "$backup"
+tar -xzf "${staging}/${archive}" -C "$staging" --strip-components=1
+rm -f "${staging}/${archive}" "${staging}/SHA256SUMS"
+"${staging}/t3" --version
+
+rm -rf "$target_dir"
+mv "$staging" "$target_dir"
+trap - EXIT
+
+mkdir -p "$BIN_DIR"
+launcher="${BIN_DIR}/t3"
+if [ -e "$launcher" ] && ! grep -q "T3 builds launcher" "$launcher" 2>/dev/null; then
+  mv "$launcher" "${launcher}.bak.$(date +%Y%m%d%H%M%S)"
 fi
-mkdir -p "$target_dir"
-tar -xzf "${staging}/${archive}" -C "$target_dir" --strip-components=1
-
-"${target_dir}/t3" --version
-
-if [ "$NO_LAUNCHER" -ne 1 ]; then
-  mkdir -p "$BIN_DIR"
-  launcher="${BIN_DIR}/t3"
-  if [ -e "$launcher" ] && ! grep -q "T3 builds launcher" "$launcher" 2>/dev/null; then
-    mv "$launcher" "${launcher}.bak.$(date +%Y%m%d%H%M%S)"
-  fi
-  cat >"$launcher" <<EOF
+cat >"$launcher" <<EOF
 #!/bin/sh
 # T3 builds launcher: self-updates download patched releases from this repo.
 export T3CODE_RELEASE_BASE_URL="${BASE_URL}"
 exec "${target_dir}/t3" "\$@"
 EOF
-  chmod +x "$launcher"
-  echo "Launcher written to ${launcher}"
-  case ":$PATH:" in
-    *":${BIN_DIR}:"*) ;;
-    *) echo "Add ${BIN_DIR} to PATH to run 't3'." ;;
-  esac
-fi
+chmod +x "$launcher"
 
 echo "Installed t3 ${VERSION} at ${target_dir}"
-echo "Start it with: ${BIN_DIR}/t3 up"
+echo "Run: ${launcher} up"
