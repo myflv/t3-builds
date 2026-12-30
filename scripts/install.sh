@@ -7,7 +7,6 @@ BASE_URL="${T3_BUILDS_BASE_URL:-https://github.com/${REPO}/releases/download}"
 T3_HOME="${T3CODE_HOME:-$HOME/.t3}"
 BIN_DIR="${T3CODE_INSTALL_BIN_DIR:-$HOME/.local/bin}"
 VERSION="${T3_VERSION:-}"
-ASSUME_YES=0
 NO_LAUNCHER=0
 
 usage() {
@@ -18,7 +17,6 @@ Options:
   --version <x.y.z>   Install a specific upstream release (default: latest)
   --home <dir>        t3 data directory (default: $T3CODE_HOME or ~/.t3)
   --bin-dir <dir>     Where to write the t3 launcher (default: ~/.local/bin)
-  --yes               Replace an existing installation without asking
   --no-launcher       Do not write the t3 launcher
   -h, --help          Show this help
 EOF
@@ -29,7 +27,6 @@ while [ $# -gt 0 ]; do
     --version) VERSION="${2:?missing value for --version}"; shift 2 ;;
     --home) T3_HOME="${2:?missing value for --home}"; shift 2 ;;
     --bin-dir) BIN_DIR="${2:?missing value for --bin-dir}"; shift 2 ;;
-    --yes) ASSUME_YES=1; shift ;;
     --no-launcher) NO_LAUNCHER=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown option: $1" >&2; usage >&2; exit 1 ;;
@@ -72,12 +69,6 @@ archive="t3-${VERSION}-linux-x64.tar.gz"
 versions_dir="${T3_HOME}/runtime/versions"
 target_dir="${versions_dir}/${VERSION}"
 
-if [ -e "$target_dir" ] && [ "$ASSUME_YES" -ne 1 ]; then
-  echo "t3 ${VERSION} is already installed at ${target_dir}."
-  echo "Re-run with --yes to replace it (the old directory is kept as a .bak)."
-  exit 1
-fi
-
 staging="$(mktemp -d "${TMPDIR:-/tmp}/t3-install-XXXXXX")"
 trap 'rm -rf "$staging"' EXIT
 
@@ -104,7 +95,6 @@ if [ -e "$target_dir" ]; then
 fi
 mkdir -p "$target_dir"
 tar -xzf "${staging}/${archive}" -C "$target_dir" --strip-components=1
-ln -sfn "$target_dir" "${versions_dir}/current"
 
 "${target_dir}/t3" --version
 
@@ -118,7 +108,7 @@ if [ "$NO_LAUNCHER" -ne 1 ]; then
 #!/bin/sh
 # T3 builds launcher: self-updates download patched releases from this repo.
 export T3CODE_RELEASE_BASE_URL="${BASE_URL}"
-exec "${versions_dir}/current/t3" "\$@"
+exec "${target_dir}/t3" "\$@"
 EOF
   chmod +x "$launcher"
   echo "Launcher written to ${launcher}"
